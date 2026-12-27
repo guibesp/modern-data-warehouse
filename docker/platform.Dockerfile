@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir --no-deps .
 
 COPY --chown=airflow:0 contracts ./contracts
 COPY --chown=airflow:0 dbt ./dbt
+COPY --chown=airflow:0 publication ./publication
 COPY --chown=airflow:0 dags /opt/airflow/dags
 
 ENV PATH="/opt/airflow/dbt-venv/bin:${PATH}" \
