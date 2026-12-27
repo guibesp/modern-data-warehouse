@@ -1,1 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" width="1120" height="700" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">Dimensional model</title>
+<desc id="d">Six fact tables share four conformed dimensions: date, customer, product and campaign.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+<rect width="1120" height="700" fill="#ffffff"/>
+<text x="20" y="36" font-size="20" text-anchor="start" fill="#0f172a">Dimensional model</text>
+<text x="20" y="56" font-size="12" text-anchor="start" fill="#475569">Blue: dimensions. Green: facts, with their grain. Every fact also joins dim_date on its own date column.</text>
+<rect x="40" y="300" width="220" height="130" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3"/>
+<text x="52" y="322" font-size="14" font-weight="600" fill="#0f172a">dim_customer (SCD2)</text>
+<text x="52" y="342" font-size="12" fill="#334155">PK customer_key</text>
+<text x="52" y="359" font-size="12" fill="#334155">customer_id</text>
+<text x="52" y="376" font-size="12" fill="#334155">city, state, loyalty_tier</text>
+<text x="52" y="393" font-size="12" fill="#334155">valid_from, valid_to, is_current</text>
+<rect x="860" y="300" width="220" height="148" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3"/>
+<text x="872" y="322" font-size="14" font-weight="600" fill="#0f172a">dim_product (SCD2)</text>
+<text x="872" y="342" font-size="12" fill="#334155">PK product_key</text>
+<text x="872" y="359" font-size="12" fill="#334155">product_id, sku, category</text>
+<text x="872" y="376" font-size="12" fill="#334155">list_price, unit_cost</text>
+<text x="872" y="393" font-size="12" fill="#334155">is_discontinued</text>
+<text x="872" y="410" font-size="12" fill="#334155">valid_from, valid_to, is_current</text>
+<rect x="450" y="560" width="220" height="112" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3"/>
+<text x="462" y="582" font-size="14" font-weight="600" fill="#0f172a">dim_campaign (SCD1)</text>
+<text x="462" y="602" font-size="12" fill="#334155">PK campaign_key</text>
+<text x="462" y="619" font-size="12" fill="#334155">campaign_code, name</text>
+<text x="462" y="636" font-size="12" fill="#334155">marketing_channel, budget</text>
+<rect x="450" y="80" width="220" height="95" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3"/>
+<text x="462" y="102" font-size="14" font-weight="600" fill="#0f172a">dim_date</text>
+<text x="462" y="122" font-size="12" fill="#334155">PK date_key</text>
+<text x="462" y="139" font-size="12" fill="#334155">month_start, week_start</text>
+<text x="462" y="156" font-size="12" fill="#334155">iso_weekday, is_weekend</text>
+<rect x="330" y="215" width="220" height="148" rx="6" fill="#f0fdf4" stroke="#22a35a" stroke-width="1.3"/>
+<text x="342" y="237" font-size="14" font-weight="600" fill="#0f172a">fct_orders</text>
+<text x="342" y="257" font-size="12" fill="#334155">grain: order</text>
+<text x="342" y="274" font-size="12" fill="#334155">FK customer_key, campaign_key</text>
+<text x="342" y="291" font-size="12" fill="#334155">status and lifecycle times</text>
+<text x="342" y="308" font-size="12" fill="#334155">net, shipping, captured,</text>
+<text x="342" y="325" font-size="12" fill="#334155">refunded amounts</text>
+<rect x="590" y="215" width="220" height="148" rx="6" fill="#f0fdf4" stroke="#22a35a" stroke-width="1.3"/>
+<text x="602" y="237" font-size="14" font-weight="600" fill="#0f172a">fct_order_items</text>
+<text x="602" y="257" font-size="12" fill="#334155">grain: order line</text>
+<text x="602" y="274" font-size="12" fill="#334155">FK customer_key, product_key,</text>
+<text x="602" y="291" font-size="12" fill="#334155">campaign_key</text>
+<text x="602" y="308" font-size="12" fill="#334155">quantity, gross, discount,</text>
+<text x="602" y="325" font-size="12" fill="#334155">net, cost, margin</text>
+<rect x="330" y="395" width="220" height="130" rx="6" fill="#f0fdf4" stroke="#22a35a" stroke-width="1.3"/>
+<text x="342" y="417" font-size="14" font-weight="600" fill="#0f172a">fct_sessions</text>
+<text x="342" y="437" font-size="12" fill="#334155">grain: session</text>
+<text x="342" y="454" font-size="12" fill="#334155">FK campaign_key</text>
+<text x="342" y="471" font-size="12" fill="#334155">device, events, funnel flags</text>
+<rect x="590" y="395" width="220" height="130" rx="6" fill="#f0fdf4" stroke="#22a35a" stroke-width="1.3"/>
+<text x="602" y="417" font-size="14" font-weight="600" fill="#0f172a">fct_campaign_daily</text>
+<text x="602" y="437" font-size="12" fill="#334155">grain: campaign and day</text>
+<text x="602" y="454" font-size="12" fill="#334155">FK campaign_key</text>
+<text x="602" y="471" font-size="12" fill="#334155">impressions, clicks, spend</text>
+<rect x="40" y="80" width="220" height="130" rx="6" fill="#f0fdf4" stroke="#22a35a" stroke-width="1.3"/>
+<text x="52" y="102" font-size="14" font-weight="600" fill="#0f172a">fct_payments</text>
+<text x="52" y="122" font-size="12" fill="#334155">grain: payment attempt</text>
+<text x="52" y="139" font-size="12" fill="#334155">order_id (degenerate)</text>
+<text x="52" y="156" font-size="12" fill="#334155">method, status, amount</text>
+<rect x="860" y="80" width="220" height="130" rx="6" fill="#f0fdf4" stroke="#22a35a" stroke-width="1.3"/>
+<text x="872" y="102" font-size="14" font-weight="600" fill="#0f172a">fct_inventory_daily</text>
+<text x="872" y="122" font-size="12" fill="#334155">grain: day, warehouse, SKU</text>
+<text x="872" y="139" font-size="12" fill="#334155">FK product_key</text>
+<text x="872" y="156" font-size="12" fill="#334155">on hand, reserved, available</text>
+<path d="M260 340H330" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M810 320H860" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M970 300V210" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M260 145H450" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M670 145H860" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M500 175V215" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M620 175V215" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M500 525V560" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M620 525V560" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M260 180C300 180 300 250 330 250" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M550 330C575 330 565 380 565 450V560" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M590 330C578 330 575 380 575 450V560" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+<path d="M260 370C300 370 300 379 570 379C582 379 582 350 590 350" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+</svg>
