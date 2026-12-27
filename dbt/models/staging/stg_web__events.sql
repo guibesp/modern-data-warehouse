@@ -22,4 +22,4 @@ from {{ source('raw', 'clickstream') }}
 {% if is_incremental() %}
     where _loaded_at > {{ already_processed('_loaded_at') }}
 {% endif %}
-order by _record_key, _effective_at desc, _raw_id desc
+order by _record_key asc, _effective_at desc, _raw_id desc

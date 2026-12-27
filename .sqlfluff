@@ -1,0 +1,20 @@
+[sqlfluff]
+dialect = postgres
+templater = jinja
+max_line_length = 110
+# ST06: column order is part of the model. ST07: USING merges the keys of a full join.
+# RF04: year, month and similar names are clear in a calendar.
+exclude_rules = ST06, ST07, RF04
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+load_macros_from_path = dbt/macros
+
+[sqlfluff:templater:jinja:context]
+this = "this_model"
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower

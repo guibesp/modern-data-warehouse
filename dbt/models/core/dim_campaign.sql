@@ -20,6 +20,6 @@ select
     null as daily_budget
 from (
     values
-    ('none', 'No campaign', 'organic'),
-    ('unknown', 'Not tracked', 'unknown')
+        ('none', 'No campaign', 'organic'),
+        ('unknown', 'Not tracked', 'unknown')
 ) as special_members (campaign_key, campaign_name, marketing_channel)
