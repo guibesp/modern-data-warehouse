@@ -51,9 +51,10 @@ ignore = ["RUF001", "RUF002"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S608"]
+"scripts/**" = ["S603", "S607"]
 "src/source_simulator/**" = ["S311"]  # seeded pseudo-randomness is the point
 "src/source_simulator/catalog.py" = ["E501"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration"]
 markers = ["integration: needs the Postgres container (see docs/runbook.md)"]

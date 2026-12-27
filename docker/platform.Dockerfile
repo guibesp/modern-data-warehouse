@@ -2,7 +2,8 @@ FROM apache/airflow:slim-3.4.1-python3.12
 
 # dbt gets its own environment: its dependency tree conflicts with Airflow's constraints.
 RUN python -m venv /opt/airflow/dbt-venv \
-    && /opt/airflow/dbt-venv/bin/pip install --no-cache-dir "dbt-core==1.12.8" "dbt-postgres==1.11.0"
+    && /opt/airflow/dbt-venv/bin/pip install --no-cache-dir "dbt-core==1.12.8" "dbt-postgres==1.11.0" \
+    && ln -s /opt/airflow/dbt-venv/bin/dbt /home/airflow/.local/bin/dbt
 
 RUN pip install --no-cache-dir \
     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt" \
@@ -19,6 +20,5 @@ COPY --chown=airflow:0 dbt ./dbt
 COPY --chown=airflow:0 publication ./publication
 COPY --chown=airflow:0 dags /opt/airflow/dags
 
-ENV PATH="/opt/airflow/dbt-venv/bin:${PATH}" \
-    MDW_PROJECT_DIR=/opt/mdw \
+ENV MDW_PROJECT_DIR=/opt/mdw \
     DBT_PROFILES_DIR=/opt/mdw/dbt

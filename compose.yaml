@@ -19,10 +19,11 @@ x-platform: &platform
     DBT_TARGET_PATH: /tmp/dbt/target
     DBT_LOG_PATH: /tmp/dbt/logs
     DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    MDW_DAG_SCHEDULE: ${MDW_DAG_SCHEDULE:-}
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__PARALLELISM: "4"
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${MDW_AIRFLOW_DB_PASSWORD}@postgres:5432/airflow
@@ -101,15 +102,18 @@ services:
       retries: 10
     mem_limit: 256m
 
-  # One-off commands: docker compose run --rm simulator --to 2026-09-30
+  # One-off commands: docker compose run --rm simulator advance --to 2026-09-30
   simulator:
     image: mdw-sources:local
     entrypoint: ["shop-sim"]
     command: ["--help"]
-    environment: *sources-env
+    environment:
+      <<: *sources-env
+      PARTNER_API_URL: http://partner-api:8000
     volumes: ["mdw-data:/data"]
     depends_on:
       postgres: { condition: service_healthy }
+      partner-api: { condition: service_healthy }
       data-permissions: { condition: service_completed_successfully }
     profiles: ["cli"]
     mem_limit: 512m

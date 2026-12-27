@@ -3,17 +3,25 @@
 The DAG only decides order, retries and concurrency. Every task calls a function of the ``mdw``
 package that is idempotent for its data interval, so any task can be cleared and executed again.
 
-A run starts only after the daily files of its interval were delivered. They are written when the
-store closes the day, so their presence also means that the database and the API are complete.
+A run starts loading when the daily files of its interval arrived. They are written when the store
+closes the day, so their presence also means that the database and the API are complete.
+
+Every load continues from its watermark, so a run also covers earlier days that failed or never ran.
+
+MDW_DAG_SCHEDULE holds the cron expression; without it, runs are triggered with an explicit
+interval, as the demo does because the simulated store has its own calendar.
 """
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta
 
 from airflow.sdk import dag, task, task_group
 from airflow.sdk.exceptions import AirflowFailException
 from airflow.timetables.interval import CronDataIntervalTimetable
+
+CRON = os.environ.get("MDW_DAG_SCHEDULE")
 
 DATASETS = [
     "customers",
@@ -30,12 +38,13 @@ DATASETS = [
 
 @dag(
     dag_id="daily_warehouse",
-    schedule=CronDataIntervalTimetable("0 0 * * *", timezone="UTC"),
+    schedule=CronDataIntervalTimetable(CRON, timezone="UTC") if CRON else None,
     start_date=datetime(2026, 9, 30),
-    # Days run in order, and a day is never skipped after an outage of the platform itself.
-    catchup=True,
+    # The next run closes any gap by itself.
+    catchup=False,
     # Incremental models assume that nothing is loading while they read the raw layer.
     max_active_runs=1,
+    max_active_tasks=3,
     default_args={
         "owner": "data-engineering",
         "retries": 2,
@@ -77,7 +86,7 @@ def daily_warehouse():
             raise AirflowFailException("the DAG and the contracts list different datasets")
         warehouse.initialise(settings.warehouse_dsn, contracts.values())
 
-    @task(max_active_tis_per_dagrun=3)
+    @task
     def ingest(dataset: str, data_interval_start=None, data_interval_end=None, run_id=None) -> dict:
         from mdw import logs
         from mdw.config import Settings
