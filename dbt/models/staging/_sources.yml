@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Append-only versions written by the ingestion package. Every table has the same technical
+      columns; the fields inside `payload` are described by the files in `contracts/`.
+    tables:
+      - name: customers
+      - name: products
+      - name: orders
+      - name: order_items
+      - name: payments
+      - name: campaigns
+      - name: campaign_spend
+      - name: inventory
+      - name: clickstream
+
+  - name: ops
+    description: Control tables maintained by the ingestion package.
+    tables:
+      - name: watermark
+        description: How far each dataset has been loaded.
+      - name: load_batch
+        description: Audit entry of every load attempt.

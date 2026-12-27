@@ -1,0 +1,77 @@
+version: 2
+
+unit_tests:
+  - name: customer_history_ignores_updates_without_tracked_changes
+    model: dim_customer
+    given:
+      - input: ref('stg_shop__customer_versions')
+        rows:
+          - {customer_id: 1, city: Recife, state: PE, loyalty_tier: bronze, created_at: "2026-01-01 00:00+00", effective_at: "2026-01-01 00:00+00", _loaded_at: "2026-02-01 00:00+00"}
+          - {customer_id: 1, city: Recife, state: PE, loyalty_tier: bronze, created_at: "2026-01-01 00:00+00", effective_at: "2026-03-01 00:00+00", _loaded_at: "2026-03-02 00:00+00"}
+          - {customer_id: 1, city: Recife, state: PE, loyalty_tier: silver, created_at: "2026-01-01 00:00+00", effective_at: "2026-04-01 00:00+00", _loaded_at: "2026-04-02 00:00+00"}
+          - {customer_id: 1, city: Recife, state: PE, loyalty_tier: bronze, created_at: "2026-01-01 00:00+00", effective_at: "2026-05-01 00:00+00", _loaded_at: "2026-05-02 00:00+00"}
+    expect:
+      rows:
+        - {customer_id: null, loyalty_tier: unknown, valid_from: "1900-01-01 00:00+00", valid_to: "9999-12-31 00:00+00", is_current: true}
+        - {customer_id: 1, loyalty_tier: bronze, valid_from: "1900-01-01 00:00+00", valid_to: "2026-04-01 00:00+00", is_current: false}
+        - {customer_id: 1, loyalty_tier: silver, valid_from: "2026-04-01 00:00+00", valid_to: "2026-05-01 00:00+00", is_current: false}
+        - {customer_id: 1, loyalty_tier: bronze, valid_from: "2026-05-01 00:00+00", valid_to: "9999-12-31 00:00+00", is_current: true}
+
+  - name: order_uses_business_date_customer_version_and_payment_evidence
+    model: fct_orders
+    overrides:
+      macros: {is_incremental: false}
+    given:
+      - input: ref('stg_shop__orders')
+        rows:
+          # 01:30 UTC is still the previous day in São Paulo.
+          - {order_id: 1, customer_id: 7, session_id: s1, order_status: paid, shipping_fee: 10, placed_at: "2026-10-02 01:30+00"}
+          # The shop says paid, but the provider refunded: no revenue.
+          - {order_id: 2, customer_id: 7, session_id: null, order_status: paid, shipping_fee: 0, placed_at: "2026-10-05 12:00+00"}
+          # The customer has not been loaded yet.
+          - {order_id: 3, customer_id: 99, session_id: s2, order_status: pending, shipping_fee: 0, placed_at: "2026-10-05 12:00+00"}
+      - input: ref('stg_shop__order_items')
+        rows:
+          - {order_id: 1, quantity: 2, unit_price: 50, discount_amount: 5}
+          - {order_id: 1, quantity: 1, unit_price: 30, discount_amount: 0}
+          - {order_id: 2, quantity: 1, unit_price: 80, discount_amount: 0}
+          - {order_id: 3, quantity: 1, unit_price: 20, discount_amount: 0}
+      - input: ref('stg_payments__payments')
+        rows:
+          - {order_id: 1, payment_status: failed, amount: 135}
+          - {order_id: 1, payment_status: captured, amount: 135}
+          - {order_id: 2, payment_status: refunded, amount: 80}
+      - input: ref('fct_sessions')
+        rows:
+          - {session_id: s1, campaign_key: c1}
+          - {session_id: s2, campaign_key: none}
+      - input: ref('dim_customer')
+        rows:
+          - {customer_key: before, customer_id: 7, valid_from: "1900-01-01 00:00+00", valid_to: "2026-10-03 00:00+00"}
+          - {customer_key: after, customer_id: 7, valid_from: "2026-10-03 00:00+00", valid_to: "9999-12-31 00:00+00"}
+    expect:
+      rows:
+        - {order_id: 1, order_date: "2026-10-01", customer_key: before, campaign_key: c1, units: 3, net_amount: "125.00", total_amount: "135.00", captured_amount: "135.00", is_revenue_recognized: true}
+        - {order_id: 2, order_date: "2026-10-05", customer_key: after, campaign_key: unknown, units: 1, net_amount: "80.00", total_amount: "80.00", captured_amount: 0, is_revenue_recognized: false}
+        - {order_id: 3, order_date: "2026-10-05", customer_key: unknown, campaign_key: none, units: 1, net_amount: "20.00", total_amount: "20.00", captured_amount: 0, is_revenue_recognized: false}
+
+  - name: late_event_recomputes_the_whole_session
+    model: fct_sessions
+    overrides:
+      macros: {is_incremental: true}
+    given:
+      - input: ref('stg_web__events')
+        rows:
+          - {session_id: s1, event_id: a, event_type: page_view, event_at: "2026-10-01 12:00+00", device: mobile, campaign_code: x, _loaded_at: "2026-10-02 00:00+00"}
+          - {session_id: s1, event_id: b, event_type: purchase, event_at: "2026-10-01 12:09+00", device: mobile, campaign_code: x, _loaded_at: "2026-10-03 00:00+00"}
+          - {session_id: s2, event_id: c, event_type: page_view, event_at: "2026-10-01 12:00+00", device: mobile, campaign_code: null, _loaded_at: "2026-10-02 00:00+00"}
+      - input: ref('dim_campaign')
+        rows:
+          - {campaign_key: kx, campaign_code: x}
+      - input: this
+        rows:
+          - {session_id: s1, _input_loaded_at: "2026-10-02 00:00+00"}
+          - {session_id: s2, _input_loaded_at: "2026-10-02 00:00+00"}
+    expect:
+      rows:
+        - {session_id: s1, campaign_key: kx, event_count: 2, purchased: true}

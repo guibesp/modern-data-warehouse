@@ -1,0 +1,116 @@
+version: 2
+
+models:
+  - name: mart_sales_daily
+    description: Daily sales by channel. Grain - business day and sales channel.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - unique_grain: {arguments: {columns: [order_date, sales_channel]}}
+    columns:
+      - {name: order_date, data_type: date, description: Day the order was placed}
+      - {name: sales_channel, data_type: text, description: web or app}
+      - {name: orders_placed, data_type: integer, description: Every order, whatever its outcome}
+      - {name: orders_recognized, data_type: integer, description: Orders with a standing captured payment}
+      - {name: orders_cancelled, data_type: integer, description: Orders cancelled for lack of payment}
+      - {name: net_revenue, data_type: "numeric(14,2)", description: Recognized item revenue after discounts and without shipping}
+      - {name: discount_amount, data_type: "numeric(14,2)", description: Discounts on recognized orders}
+      - {name: shipping_amount, data_type: "numeric(14,2)", description: Shipping charged on recognized orders}
+      - {name: gross_margin, data_type: "numeric(14,2)", description: Net revenue minus product cost; lines without known cost are left out}
+      - {name: refunded_amount, data_type: "numeric(14,2)", description: Refunds of the orders placed on this day}
+
+  - name: mart_product_monthly
+    description: Sales next to stock availability. Grain - month and SKU.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - unique_grain: {arguments: {columns: [month_start, sku]}}
+    columns:
+      - {name: month_start, data_type: date}
+      - {name: sku, data_type: text}
+      - {name: product_name, data_type: text}
+      - {name: category, data_type: text}
+      - {name: is_discontinued, data_type: boolean}
+      - {name: units_sold, data_type: integer}
+      - {name: net_revenue, data_type: "numeric(14,2)"}
+      - {name: gross_margin, data_type: "numeric(14,2)", description: Null when nothing was sold or the cost is unknown}
+      - {name: margin_rate, data_type: "numeric(6,4)"}
+      - {name: average_stock, data_type: "numeric(10,2)", description: Average units on hand per warehouse and day}
+      - {name: warehouse_stockout_days, data_type: integer, description: Warehouse-days without available units}
+
+  - name: mart_customer_value
+    description: Purchase behaviour of customers with recognized orders. Grain - customer.
+    config: {contract: {enforced: true}}
+    columns:
+      - name: customer_id
+        data_type: integer
+        data_tests: [unique, not_null]
+      - {name: state, data_type: text, description: Current state}
+      - {name: loyalty_tier, data_type: text, description: Current tier}
+      - {name: signup_date, data_type: date}
+      - {name: first_order_date, data_type: date}
+      - {name: last_order_date, data_type: date}
+      - {name: days_since_last_order, data_type: integer, description: Counted from the last order in the warehouse}
+      - {name: orders, data_type: integer}
+      - {name: net_revenue, data_type: "numeric(14,2)"}
+      - {name: average_order_value, data_type: "numeric(14,2)"}
+      - {name: customer_segment, data_type: text, description: "dormant (over 60 days), loyal (4+ orders), repeat (2-3) or one_time"}
+
+  - name: mart_customer_retention
+    description: Share of each first-purchase cohort that buys again. Grain - cohort month and activity month.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - unique_grain: {arguments: {columns: [cohort_month, activity_month]}}
+    columns:
+      - {name: cohort_month, data_type: date}
+      - {name: activity_month, data_type: date}
+      - {name: months_since_first_order, data_type: integer}
+      - {name: active_customers, data_type: integer}
+      - {name: cohort_size, data_type: integer}
+      - {name: retention_rate, data_type: "numeric(6,4)"}
+
+  - name: mart_campaign_monthly
+    description: Spend against attributed results; rows without spend show organic and untracked sales. Grain - month and campaign.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - unique_grain: {arguments: {columns: [month_start, campaign_key]}}
+    columns:
+      - {name: month_start, data_type: date}
+      - {name: campaign_key, data_type: text}
+      - {name: campaign_name, data_type: text}
+      - {name: marketing_channel, data_type: text}
+      - {name: spend, data_type: "numeric(14,2)"}
+      - {name: impressions, data_type: bigint}
+      - {name: clicks, data_type: bigint}
+      - {name: attributed_orders, data_type: integer}
+      - {name: new_customers, data_type: integer, description: Attributed orders that were the first recognized order of the customer}
+      - {name: attributed_revenue, data_type: "numeric(14,2)"}
+      - {name: roas, data_type: "numeric(10,2)", description: Attributed revenue divided by spend}
+      - {name: acquisition_cost, data_type: "numeric(10,2)", description: Spend divided by new customers}
+
+  - name: mart_web_funnel_daily
+    description: Session funnel. Grain - business day and device.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - unique_grain: {arguments: {columns: [session_date, device]}}
+    columns:
+      - {name: session_date, data_type: date}
+      - {name: device, data_type: text}
+      - {name: sessions, data_type: integer}
+      - {name: sessions_with_product_view, data_type: integer}
+      - {name: sessions_with_cart, data_type: integer}
+      - {name: sessions_with_checkout, data_type: integer}
+      - {name: sessions_with_purchase, data_type: integer}
+      - {name: conversion_rate, data_type: "numeric(6,4)"}
+
+exposures:
+  - name: portfolio_site_snapshot
+    type: application
+    maturity: medium
+    description: Static files written by `mdw export` for the portfolio site. The site never queries the warehouse.
+    owner: {name: Guilherme Berto}
+    depends_on:
+      - ref('mart_sales_daily')
+      - ref('mart_product_monthly')
+      - ref('mart_customer_value')
+      - ref('mart_customer_retention')
+      - ref('mart_campaign_monthly')
+      - ref('mart_web_funnel_daily')

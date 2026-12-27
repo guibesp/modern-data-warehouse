@@ -1,0 +1,135 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Calendar in the business timezone. The date itself is the key, readable and already unique.
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: dim_customer
+    description: >
+      Customer history, SCD type 2 on city, state and loyalty tier, so a sale keeps the region and tier
+      it had at purchase time. Grain - customer version. The `unknown` row receives facts without a match.
+    data_tests:
+      - contiguous_history: {arguments: {natural_key: customer_id}}
+    columns:
+      - name: customer_key
+        description: Surrogate key, stable across rebuilds because it derives from customer and effective time.
+        data_tests: [unique, not_null]
+      - name: valid_from
+        description: Inclusive start. The first version starts in 1900 because older states were never observed.
+      - name: valid_to
+        description: Exclusive end; 9999-12-31 for the current version.
+
+  - name: dim_product
+    description: >
+      Product history, SCD type 2 on every descriptive attribute, price and cost, so margins use the cost
+      that was valid at purchase time. Grain - product version.
+    data_tests:
+      - contiguous_history: {arguments: {natural_key: product_id}}
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: is_discontinued
+        description: The product disappeared from the catalogue. The last known attributes are kept.
+
+  - name: dim_campaign
+    description: >
+      Campaigns, SCD type 1. `none` means a tracked visit without campaign; `unknown` means the visit
+      was not tracked. Grain - campaign.
+    columns:
+      - name: campaign_key
+        data_tests: [unique, not_null]
+
+  - name: fct_sessions
+    description: Web and app sessions, recomputed when late events arrive. Grain - session.
+    columns:
+      - name: session_id
+        data_tests: [unique, not_null]
+      - name: campaign_key
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_campaign'), field: campaign_key}}
+      - name: session_date
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+
+  - name: fct_orders
+    description: >
+      Accumulating snapshot of the order lifecycle, updated in place as the order moves. Grain - order.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: order_date
+        description: Day the order was placed, in the business timezone.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: customer_key
+        description: Customer version valid when the order was placed.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_key}}
+      - name: campaign_key
+        description: Campaign of the session that placed the order (last touch within the session).
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_campaign'), field: campaign_key}}
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [pending, paid, shipped, delivered, cancelled, returned]}
+      - name: net_amount
+        description: Items at the price paid, after discounts, without shipping.
+        data_tests: [not_negative]
+      - name: is_revenue_recognized
+        description: True while a captured payment stands; refunds and unpaid orders do not count.
+
+  - name: fct_order_items
+    description: Sales at the lowest level. Grain - order line.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: product_key
+        description: Product version valid when the order was placed.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_product'), field: product_key}}
+      - name: customer_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_key}}
+      - name: net_amount
+        data_tests: [not_negative]
+      - name: margin_amount
+        description: Net amount minus cost. Null when the product was never seen in the catalogue.
+
+  - name: fct_payments
+    description: Payment attempts with their latest status. Grain - payment attempt.
+    columns:
+      - name: payment_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - relationships: {arguments: {to: ref('fct_orders'), field: order_id}}
+
+  - name: fct_inventory_daily
+    description: >
+      Periodic snapshot of stock. Quantities are semi-additive - sum them across products and
+      warehouses, never across days. Grain - day, warehouse and SKU.
+    data_tests:
+      - unique_grain: {arguments: {columns: [snapshot_date, warehouse_code, sku]}}
+    columns:
+      - name: product_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_product'), field: product_key}}
+      - name: available_qty
+        data_tests: [not_negative]
+
+  - name: fct_campaign_daily
+    description: Delivery and spend per campaign. Grain - campaign and day.
+    data_tests:
+      - unique_grain: {arguments: {columns: [spend_date, campaign_key]}}
+    columns:
+      - name: campaign_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_campaign'), field: campaign_key}}

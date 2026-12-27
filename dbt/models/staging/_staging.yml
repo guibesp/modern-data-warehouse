@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: stg_shop__customer_versions
+    description: Every observed version of a customer, without direct identifiers. Grain - customer and effective time.
+    data_tests:
+      - unique_grain: {arguments: {columns: [customer_id, effective_at]}}
+    columns:
+      - name: state
+        description: Two-letter code; the source mixes upper and lower case.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [SP, RJ, MG, PR, RS, SC, PE, BA, GO]}
+              config: {severity: warn}
+
+  - name: stg_shop__product_versions
+    description: Every observed version of a product, including the deletion marker. Grain - product and effective time.
+    data_tests:
+      - unique_grain: {arguments: {columns: [product_id, effective_at]}}
+
+  - name: stg_shop__orders
+    description: Current state of each order. Grain - order.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: stg_shop__order_items
+    description: Order lines. Grain - order line.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_shop__orders'), field: order_id}}
+
+  - name: stg_payments__payments
+    description: Current state of each payment attempt, in BRL instead of cents. Grain - payment attempt.
+    columns:
+      - name: payment_id
+        data_tests: [unique, not_null]
+
+  - name: stg_ads__campaigns
+    description: Campaign register. Grain - campaign.
+    columns:
+      - name: campaign_code
+        data_tests: [unique, not_null]
+
+  - name: stg_ads__campaign_spend
+    description: Latest restatement of the daily delivery, in BRL. Grain - campaign and day.
+    data_tests:
+      - unique_grain: {arguments: {columns: [campaign_code, spend_date]}}
+
+  - name: stg_wms__inventory
+    description: Latest revision of each stock count. Grain - day, warehouse and SKU.
+    data_tests:
+      - unique_grain: {arguments: {columns: [snapshot_date, warehouse_code, sku]}}
+
+  - name: stg_web__events
+    description: Deduplicated navigation events. Grain - event.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]

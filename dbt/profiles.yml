@@ -1,0 +1,13 @@
+mdw:
+  target: "{{ env_var('MDW_ENV', 'local') }}"
+  outputs:
+    local: &postgres
+      type: postgres
+      host: "{{ env_var('DBT_WAREHOUSE_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('DBT_WAREHOUSE_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_WAREHOUSE_USER', 'warehouse') }}"
+      password: "{{ env_var('DBT_WAREHOUSE_PASSWORD') }}"
+      dbname: "{{ env_var('DBT_WAREHOUSE_DBNAME', 'warehouse') }}"
+      schema: public
+      threads: 4
+    test: *postgres

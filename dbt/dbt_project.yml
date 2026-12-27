@@ -1,0 +1,32 @@
+name: mdw
+version: "1.0.0"
+profile: mdw
+config-version: 2
+
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+target-path: target
+clean-targets: [target, logs]
+
+vars:
+  business_timezone: America/Sao_Paulo
+  calendar_start: "2026-01-01"
+  calendar_end: "2027-12-31"
+
+models:
+  mdw:
+    +persist_docs: {relation: true, columns: true}
+    staging:
+      +schema: staging
+      +materialized: view
+    core:
+      +schema: core
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table
+
+data_tests:
+  +store_failures: true
+  +schema: test_failures
