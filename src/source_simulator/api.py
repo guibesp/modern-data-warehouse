@@ -25,7 +25,8 @@ RESOURCES = {
         SELECT payment_id, order_id, attempt, method, status, amount_cents, created_at, updated_at,
                payment_id AS _key
         FROM partner.payments
-        WHERE visible_at < (SELECT last_day + 1 FROM partner.simulation)::timestamp AT TIME ZONE 'UTC'
+        WHERE visible_at <
+            (SELECT last_day + 1 FROM partner.simulation)::timestamp AT TIME ZONE 'UTC'
     """,
     "campaigns": """
         SELECT campaign_code, campaign_name, channel, starts_on, ends_on, daily_budget_cents,
