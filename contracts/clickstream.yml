@@ -1,0 +1,22 @@
+dataset: clickstream
+description: >
+  Navigation events, one JSON Lines file per delivery day. Files contain duplicates and events up
+  to three days older than the delivery day.
+owner: digital-analytics
+source: {type: file, format: jsonl, pattern: "clickstream/clickstream_{date}.jsonl"}
+load: {strategy: file_drop, event_time: event_ts, require_daily: true}
+key: [event_id]
+quality: {max_reject_ratio: 0.01}
+fields:
+  event_id: {type: string, required: true}
+  event_type:
+    type: string
+    required: true
+    allowed: [page_view, product_view, add_to_cart, checkout_start, purchase]
+  event_ts: {type: timestamp, required: true}
+  session_id: {type: string, required: true}
+  customer_id: {type: integer}
+  device: {type: string, required: true, allowed: [mobile, desktop, tablet]}
+  utm_campaign: {type: string}
+  product_id: {type: integer}
+  order_id: {type: integer}

@@ -1,0 +1,15 @@
+dataset: inventory
+description: >
+  End-of-day stock count per warehouse, one semicolon-separated file per day. Files are immutable:
+  a correction is a new file with the next revision number.
+owner: warehouse-operations
+source: {type: file, format: csv, delimiter: ";", pattern: "inventory/inventory_{date}_r{revision}.csv"}
+load: {strategy: file_drop, event_time: snapshot_date, require_daily: true}
+key: [snapshot_date, warehouse_code, sku]
+quality: {max_reject_ratio: 0.01}
+fields:
+  snapshot_date: {type: date, required: true}
+  warehouse_code: {type: string, required: true}
+  sku: {type: string, required: true}
+  on_hand_qty: {type: integer, required: true, min: 0}
+  reserved_qty: {type: integer, required: true, min: 0}

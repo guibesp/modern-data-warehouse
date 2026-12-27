@@ -1,0 +1,14 @@
+dataset: campaigns
+description: Marketing campaigns registered in the ad platform.
+owner: marketing
+source: {type: rest, path: /v1/campaigns}
+load: {strategy: incremental, cursor: updated_at, lookback_hours: 48}
+key: [campaign_code]
+fields:
+  campaign_code: {type: string, required: true}
+  campaign_name: {type: string, required: true}
+  channel: {type: string, required: true, allowed: [paid_search, paid_social, email, affiliate]}
+  starts_on: {type: date, required: true}
+  ends_on: {type: date}
+  daily_budget_cents: {type: integer, required: true, min: 0}
+  updated_at: {type: timestamp, required: true}

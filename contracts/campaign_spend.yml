@@ -1,0 +1,13 @@
+dataset: campaign_spend
+description: Daily delivery per campaign. The platform restates the previous day.
+owner: marketing
+source: {type: rest, path: /v1/campaign-spend}
+load: {strategy: incremental, cursor: updated_at, lookback_hours: 48}
+key: [campaign_code, spend_date]
+fields:
+  campaign_code: {type: string, required: true}
+  spend_date: {type: date, required: true}
+  impressions: {type: integer, required: true, min: 0}
+  clicks: {type: integer, required: true, min: 0}
+  spend_cents: {type: integer, required: true, min: 0}
+  updated_at: {type: timestamp, required: true}

@@ -1,0 +1,22 @@
+dataset: orders
+description: Order headers. The status and its timestamps change during the order lifecycle.
+owner: store-backend
+source: {type: postgres, table: shop.orders}
+load: {strategy: incremental, cursor: updated_at, lookback_hours: 1}
+key: [order_id]
+reconcile: {time_field: placed_at, measures: [shipping_fee]}
+fields:
+  order_id: {type: integer, required: true}
+  customer_id: {type: integer, required: true}
+  session_id: {type: string}
+  sales_channel: {type: string, required: true, allowed: [web, app]}
+  status:
+    type: string
+    required: true
+    allowed: [pending, paid, shipped, delivered, cancelled, returned]
+  shipping_fee: {type: decimal, required: true, min: 0}
+  placed_at: {type: timestamp, required: true}
+  shipped_at: {type: timestamp}
+  delivered_at: {type: timestamp}
+  cancelled_at: {type: timestamp}
+  updated_at: {type: timestamp, required: true}

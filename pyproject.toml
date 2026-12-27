@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "modern-data-warehouse"
 version = "0.1.0"
 description = "End-to-end e-commerce data warehouse: contract-driven ingestion, dbt modelling and Airflow orchestration"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "httpx>=0.28",
     "psycopg[binary]>=3.2",
@@ -22,6 +24,7 @@ dev = [
     "jsonschema>=4.23",
     "pytest==9.2.0",
     "pytest-cov>=6.0",
+    "pytest-xdist>=3.6",
     "ruff==0.17.8",
     "sqlfluff==4.6.1",
     "uvicorn==0.58.0",

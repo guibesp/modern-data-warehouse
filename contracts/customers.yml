@@ -1,0 +1,16 @@
+dataset: customers
+description: Store customers. One record per customer, overwritten in place by the store.
+owner: store-backend
+source: {type: postgres, table: shop.customers}
+load: {strategy: incremental, cursor: updated_at, lookback_hours: 1}
+key: [customer_id]
+reconcile: {time_field: created_at, measures: []}
+fields:
+  customer_id: {type: integer, required: true}
+  full_name: {type: string, required: true, pii: true}
+  email: {type: string, required: true, pii: true}
+  city: {type: string, required: true}
+  state: {type: string, required: true}
+  loyalty_tier: {type: string, required: true, allowed: [bronze, silver, gold]}
+  created_at: {type: timestamp, required: true}
+  updated_at: {type: timestamp, required: true}

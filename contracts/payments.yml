@@ -1,0 +1,17 @@
+dataset: payments
+description: >
+  Payment attempts from the provider's API. Some updates are published up to one day after their
+  updated_at, which is why the lookback is longer than one daily run.
+owner: payment-provider
+source: {type: rest, path: /v1/payments}
+load: {strategy: incremental, cursor: updated_at, lookback_hours: 48}
+key: [payment_id]
+fields:
+  payment_id: {type: string, required: true}
+  order_id: {type: integer, required: true}
+  attempt: {type: integer, required: true, min: 1}
+  method: {type: string, required: true, allowed: [pix, credit_card, boleto]}
+  status: {type: string, required: true, allowed: [PENDING, CAPTURED, FAILED, REFUNDED]}
+  amount_cents: {type: integer, required: true, min: 0}
+  created_at: {type: timestamp, required: true}
+  updated_at: {type: timestamp, required: true}

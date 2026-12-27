@@ -1,0 +1,16 @@
+dataset: order_items
+description: Order lines. Immutable after the order is placed; prices are frozen at purchase time.
+owner: store-backend
+source: {type: postgres, table: shop.order_items}
+load: {strategy: incremental, cursor: updated_at, lookback_hours: 1}
+key: [order_item_id]
+reconcile: {time_field: updated_at, measures: [quantity, discount_amount]}
+fields:
+  order_item_id: {type: integer, required: true}
+  order_id: {type: integer, required: true}
+  line_number: {type: integer, required: true, min: 1}
+  product_id: {type: integer, required: true}
+  quantity: {type: integer, required: true, min: 1}
+  unit_price: {type: decimal, required: true, min: 0}
+  discount_amount: {type: decimal, required: true, min: 0}
+  updated_at: {type: timestamp, required: true}

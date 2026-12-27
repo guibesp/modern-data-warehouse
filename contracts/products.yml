@@ -1,0 +1,17 @@
+dataset: products
+description: >
+  Product catalogue. The source keeps neither a modification timestamp nor deleted rows, so every
+  run reads the full table and derives changes and deletions by comparison.
+owner: store-backend
+source: {type: postgres, table: shop.products}
+load: {strategy: full_snapshot}
+key: [product_id]
+quality: {max_delete_ratio: 0.1}
+reconcile: {measures: [list_price, unit_cost]}
+fields:
+  product_id: {type: integer, required: true}
+  sku: {type: string, required: true}
+  product_name: {type: string, required: true}
+  category: {type: string, required: true}
+  list_price: {type: decimal, required: true, min: 0}
+  unit_cost: {type: decimal, required: true, min: 0}
