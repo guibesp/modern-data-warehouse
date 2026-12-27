@@ -5,6 +5,7 @@ import pytest
 from mdw import warehouse
 from mdw.extract import SourceNotReady, SourceUnavailable
 from mdw.warehouse import QualityGateFailed
+from source_simulator import incidents
 
 from .conftest import FIRST_LOAD
 
@@ -87,6 +88,23 @@ def test_short_outage_is_absorbed_by_retries(platform):
     assert platform.last_batch("payments") == ("succeeded", None)
 
 
+def test_next_run_covers_a_day_that_was_never_loaded(platform):
+    platform.load(FIRST_LOAD)
+    platform.advance_sources(NEXT_DAY + timedelta(days=1))
+    platform.load(NEXT_DAY + timedelta(days=1))
+    missed = "payload->>%s >= %s AND payload->>%s < %s"
+    limits = str(NEXT_DAY), str(NEXT_DAY + timedelta(days=1))
+    for table, column in (("orders", "placed_at"), ("order_items", "updated_at")):
+        parameters = (column, limits[0], column, limits[1])
+        loaded = platform.scalar(
+            f"SELECT count(DISTINCT _record_key) FROM raw.{table} WHERE {missed}", *parameters
+        )
+        expected = f"SELECT count(*) FROM shop.{table} WHERE {column} >= %s AND {column} < %s"
+        assert loaded == platform.source(expected, *(f"{day} 00:00+00" for day in limits))[0][0] > 0
+    files = "SELECT count(*) FROM ops.loaded_file WHERE file_name LIKE %s"
+    assert platform.scalar(files, f"%{NEXT_DAY}%") == 2
+
+
 def test_lookback_recovers_payments_published_after_their_window(platform):
     platform.load(FIRST_LOAD, "payments")
     late = platform.source(
@@ -106,38 +124,36 @@ def test_lookback_recovers_payments_published_after_their_window(platform):
 
 
 def test_missing_file_blocks_only_its_dataset_until_it_arrives(platform):
+    landing = platform.settings.landing_dir
     platform.load(FIRST_LOAD)
     platform.advance_sources(NEXT_DAY)
-    file = platform.settings.landing_dir / "inventory" / f"inventory_{NEXT_DAY}_r1.csv"
-    delayed = file.rename(file.with_suffix(".delayed"))
+    incidents.hold_inventory(landing, NEXT_DAY)
     with pytest.raises(SourceNotReady):
         platform.load(NEXT_DAY)
     failed = platform.query("SELECT dataset FROM ops.load_batch WHERE status = 'failed'")
     assert failed == [("inventory",)]
 
-    delayed.rename(file)
+    incidents.release_inventory(landing, NEXT_DAY)
     platform.load(NEXT_DAY, "inventory")
     assert platform.last_batch("inventory")[0] == "succeeded"
 
 
 def test_corrupted_file_is_rejected_and_replaced_by_its_correction(platform):
-    folder = platform.settings.landing_dir / "inventory"
-    original = folder / f"inventory_{FIRST_LOAD}_r1.csv"
-    content = original.read_text(encoding="utf-8")
-    header, *rows = content.splitlines(keepends=True)
-    broken = [row.replace(";", ";x", 3) if n % 5 == 0 else row for n, row in enumerate(rows)]
-    original.write_text(header + "".join(broken), encoding="utf-8")
-
+    landing = platform.settings.landing_dir
+    incidents.corrupt_inventory(landing, FIRST_LOAD)
     with pytest.raises(QualityGateFailed):
         platform.load(FIRST_LOAD, "inventory")
     assert platform.scalar("SELECT count(*) FROM raw.inventory") == 0
-    assert platform.scalar("SELECT count(*) FROM ops.rejected_record") == len(rows[::5])
+    reasons = platform.query("SELECT DISTINCT unnest(reasons) FROM ops.rejected_record")
+    assert reasons == [("on_hand_qty: not a valid integer",)]
 
-    (folder / f"inventory_{FIRST_LOAD}_r2.csv").write_text(content, encoding="utf-8")
+    incidents.correct_inventory(landing, FIRST_LOAD)
     platform.load(FIRST_LOAD, "inventory")
-    assert platform.scalar(
-        "SELECT count(*) FROM raw.inventory WHERE payload->>'snapshot_date' = %s", str(FIRST_LOAD)
-    ) == len(rows)
+    snapshot = "FROM raw.inventory WHERE payload->>'snapshot_date' = %s"
+    assert platform.query(
+        f"SELECT count(*), count(DISTINCT _reference LIKE '%%_r2.csv%%') {snapshot}",
+        str(FIRST_LOAD),
+    ) == [(platform.source("SELECT count(*) * 2 FROM shop.products")[0][0], 1)]
 
 
 def test_tolerated_rejections_are_quarantined_with_their_reason(platform):
