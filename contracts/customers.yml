@@ -2,9 +2,9 @@ dataset: customers
 description: Store customers. One record per customer, overwritten in place by the store.
 owner: store-backend
 source: {type: postgres, table: shop.customers}
-load: {strategy: incremental, cursor: updated_at, lookback_hours: 1}
+load: {strategy: incremental, cursor: updated_at, created: created_at, lookback_hours: 1}
 key: [customer_id]
-reconcile: {time_field: created_at, measures: []}
+reconcile: {measures: []}
 fields:
   customer_id: {type: integer, required: true}
   full_name: {type: string, required: true, pii: true}

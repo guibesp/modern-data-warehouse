@@ -1,4 +1,9 @@
-"""Reads store tables through a read-only role."""
+"""Reads store tables through a read-only role.
+
+The lower limit applies to the modification time and the upper limit to the creation time. Rows keep
+changing while the extraction runs: with an upper limit on the modification time, an order placed
+before the limit and paid just after it would be left out while its lines were loaded.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +23,9 @@ def extract(dsn: str, contract: Contract, window: Window) -> Iterator[SourceReco
     query = sql.SQL("SELECT * FROM {}").format(sql.Identifier(*table.split(".")))
     parameters: tuple = ()
     if contract.cursor:
-        query += sql.SQL(" WHERE {0} >= %s AND {0} < %s").format(sql.Identifier(contract.cursor))
+        query += sql.SQL(" WHERE {} >= %s AND {} < %s").format(
+            sql.Identifier(contract.cursor), sql.Identifier(contract.created)
+        )
         parameters = (window.start, window.end)
     try:
         with (

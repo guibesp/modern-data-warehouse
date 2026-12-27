@@ -32,7 +32,7 @@ def _source_values(conn: psycopg.Connection, contract: Contract, cutoff) -> list
     query = sql.SQL("SELECT {values} FROM {table} WHERE {time} < %s").format(
         values=sql.SQL(", ").join([sql.SQL("count(*)"), *measures]),
         table=sql.Identifier(*contract.source["table"].split(".")),
-        time=sql.Identifier(contract.reconcile["time_field"]),
+        time=sql.Identifier(contract.created),
     )
     return list(conn.execute(query, (cutoff,)).fetchone())
 
@@ -54,7 +54,7 @@ def _warehouse_values(conn: psycopg.Connection, contract: Contract, cutoff) -> l
     ).format(
         values=sql.SQL(", ").join([sql.SQL("count(*)"), *measures]),
         table=raw_table(contract),
-        time=sql.Literal(contract.reconcile["time_field"]),
+        time=sql.Literal(contract.created),
     )
     return list(conn.execute(query, (cutoff,)).fetchone())
 

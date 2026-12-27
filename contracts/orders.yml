@@ -2,9 +2,9 @@ dataset: orders
 description: Order headers. The status and its timestamps change during the order lifecycle.
 owner: store-backend
 source: {type: postgres, table: shop.orders}
-load: {strategy: incremental, cursor: updated_at, lookback_hours: 1}
+load: {strategy: incremental, cursor: updated_at, created: placed_at, lookback_hours: 1}
 key: [order_id]
-reconcile: {time_field: placed_at, measures: [shipping_fee]}
+reconcile: {measures: [shipping_fee]}
 fields:
   order_id: {type: integer, required: true}
   customer_id: {type: integer, required: true}

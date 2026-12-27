@@ -10,7 +10,7 @@ import csv
 import hashlib
 import json
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -58,6 +58,13 @@ def discover(landing: Path, contract: Contract) -> list[DeliveryFile]:
     return sorted(files, key=lambda file: (file.day, file.revision))
 
 
+def missing_days(files: Iterable[DeliveryFile], first: date, end: date) -> list[date]:
+    """Days in [first, end) without any delivery."""
+    delivered = {file.day for file in files}
+    days = (first + timedelta(days=n) for n in range((end - first).days))
+    return [day for day in days if day not in delivered]
+
+
 def select_new(
     files: list[DeliveryFile],
     loaded: Mapping[str, str],
@@ -73,10 +80,7 @@ def select_new(
     if contract.require_daily:
         # Days before the window were already required by the runs that loaded them.
         first_day = max(window.start.date(), history_start)
-        expected = {
-            first_day + timedelta(days=n) for n in range((window.end.date() - first_day).days)
-        }
-        missing = sorted(expected - {file.day for file in available})
+        missing = missing_days(available, first_day, window.end.date())
         if missing:
             raise SourceNotReady(
                 f"{contract.dataset}: {len(missing)} missing file(s), first is {missing[0]}"

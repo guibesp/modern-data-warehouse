@@ -15,7 +15,7 @@ def document(**overrides):
         "description": "orders",
         "owner": "team",
         "source": {"type": "postgres", "table": "shop.orders"},
-        "load": {"strategy": "incremental", "cursor": "updated_at"},
+        "load": {"strategy": "incremental", "cursor": "updated_at", "created": "updated_at"},
         "key": ["order_id"],
         "fields": {
             "order_id": {"type": "integer", "required": True},
@@ -112,6 +112,7 @@ def test_effective_time_comes_from_the_cursor_or_from_the_snapshot():
         {"load": {"strategy": "sometimes"}},
         {"load": {"strategy": "incremental"}},
         {"load": {"strategy": "incremental", "cursor": "modified"}},
+        {"load": {"strategy": "incremental", "cursor": "updated_at"}},
         {"key": ["amount"]},
         {"key": ["unknown"]},
         {"load": {"strategy": "full_snapshot"}, "quality": {"max_reject_ratio": 0.1}},

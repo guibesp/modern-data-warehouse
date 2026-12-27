@@ -26,8 +26,9 @@ from source_simulator import publish
 ROOT = Path(__file__).parents[2]
 SEED, START, FIRST_LOAD = 11, date(2026, 7, 1), date(2026, 7, 12)
 TOKEN = "integration-test-token"
-# pytest-xdist workers must not share databases.
-PREFIX = f"mdw_test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
+# Neither the workers of a session nor two sessions at the same time may share databases.
+RUN_ID = os.environ.get("PYTEST_XDIST_TESTRUNUID", str(os.getpid()))[:8]
+PREFIX = f"mdw_test_{RUN_ID}_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
 
 
 def pytest_collection_modifyitems(items):

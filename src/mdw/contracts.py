@@ -96,6 +96,7 @@ class Contract:
     key: tuple[str, ...]
     fields: Mapping[str, FieldRule]
     cursor: str | None = None
+    created: str | None = None
     event_time: str | None = None
     lookback: timedelta = timedelta()
     require_daily: bool = False
@@ -112,6 +113,9 @@ class Contract:
         time_field = {"incremental": self.cursor, "file_drop": self.event_time}.get(self.strategy)
         if self.strategy != "full_snapshot" and time_field not in self.fields:
             raise ContractError(f"{self.dataset}: {self.strategy} needs a declared time field")
+        reads_table = self.strategy == "incremental" and self.source["type"] == "postgres"
+        if reads_table and self.created not in self.fields:
+            raise ContractError(f"{self.dataset}: declare when a record is created")
         if self.strategy == "full_snapshot" and self.max_reject_ratio:
             # A rejected row would be indistinguishable from a deleted one.
             raise ContractError(f"{self.dataset}: snapshots cannot tolerate rejected rows")
@@ -150,6 +154,7 @@ def parse_contract(document: Mapping[str, Any]) -> Contract:
         source=document["source"],
         strategy=load["strategy"],
         cursor=load.get("cursor"),
+        created=load.get("created"),
         event_time=load.get("event_time"),
         lookback=timedelta(hours=load.get("lookback_hours", 0)),
         require_daily=load.get("require_daily", False),

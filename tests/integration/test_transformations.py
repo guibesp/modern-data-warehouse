@@ -88,6 +88,18 @@ def _without_daily_files(contract):
     return replace(contract, require_daily=False)
 
 
+def test_source_that_moved_past_the_interval_still_loads_consistently(platform):
+    """Regression: orders updated after the interval were skipped while their lines were loaded."""
+    platform.advance_sources(FIRST_LOAD + timedelta(days=2))
+    platform.load(FIRST_LOAD)
+    end = f"{FIRST_LOAD + timedelta(days=1)} 00:00+00"
+    changed_later = "SELECT count(*) FROM shop.orders WHERE placed_at < %s AND updated_at >= %s"
+    assert platform.source(changed_later, end, end)[0][0] > 0
+
+    reconcile(platform.settings, platform.contracts.values(), "source ahead")
+    transform.build_all(platform.settings)
+
+
 def test_transformations_wait_until_every_source_reaches_the_same_day(platform):
     platform.load(FIRST_LOAD)
     platform.advance_sources(FIRST_LOAD + timedelta(days=1))
