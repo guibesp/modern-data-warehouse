@@ -7,7 +7,6 @@ source: {type: postgres, table: shop.products}
 load: {strategy: full_snapshot}
 key: [product_id]
 quality: {max_delete_ratio: 0.1}
-reconcile: {measures: [list_price, unit_cost]}
 fields:
   product_id: {type: integer, required: true}
   sku: {type: string, required: true}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Case study metadata",
+  "description": "Producer-side check of the portfolio integration contract, proposal 0.1.",
+  "type": "object",
+  "required": ["schema_version", "id", "title", "summary", "status", "updated_at", "tags", "source", "case_study"],
+  "properties": {
+    "schema_version": {"type": "string", "pattern": "^\\d+\\.\\d+$"},
+    "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "title": {"type": "string", "minLength": 1},
+    "summary": {"type": "string", "minLength": 1},
+    "status": {"enum": ["planned", "in-progress", "completed"]},
+    "updated_at": {"$ref": "#/$defs/utc"},
+    "tags": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "source": {
+      "type": "object",
+      "required": ["name", "url", "license"],
+      "properties": {
+        "name": {"type": "string"},
+        "url": {"$ref": "#/$defs/https"},
+        "license": {"type": "string"}
+      }
+    },
+    "case_study": {"$ref": "#/$defs/relativePath"},
+    "repository_url": {"$ref": "#/$defs/https"},
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "value", "unit", "measured_at", "method"],
+        "properties": {
+          "name": {"type": "string"},
+          "value": {"type": "number"},
+          "unit": {"type": "string"},
+          "measured_at": {"$ref": "#/$defs/utc"},
+          "method": {"type": "string"}
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "description", "origin", "license"],
+        "properties": {
+          "path": {"$ref": "#/$defs/relativePath"},
+          "description": {"type": "string", "minLength": 1},
+          "origin": {"type": "string"},
+          "license": {"type": "string"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+    "https": {"type": "string", "pattern": "^https://"},
+    "relativePath": {"type": "string", "pattern": "^(?!/)(?!.*\\.\\.)(?!.*[:\\\\]).+$"}
+  }
+}

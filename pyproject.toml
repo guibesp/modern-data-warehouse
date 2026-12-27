@@ -11,6 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
     "httpx>=0.28",
+    "jsonschema>=4.23",
     "psycopg[binary]>=3.2",
     "pyyaml>=6.0",
 ]
@@ -21,7 +22,6 @@ dev = [
     "dbt-core==1.12.8",
     "dbt-postgres==1.11.0",
     "fastapi==0.169.0",
-    "jsonschema>=4.23",
     "pytest==9.2.0",
     "pytest-cov>=6.0",
     "pytest-xdist>=3.6",
