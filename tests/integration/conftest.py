@@ -145,8 +145,27 @@ class Platform:
         )[0]
 
 
+@pytest.fixture(scope="session")
+def dbt_workspace(tmp_path_factory) -> Path:
+    """Shared by the tests of a worker, so dbt parses the project only once."""
+    return tmp_path_factory.mktemp("dbt")
+
+
+def _point_dbt_to(dsn: str, folder: Path, monkeypatch) -> None:
+    target = psycopg.conninfo.conninfo_to_dict(dsn)
+    monkeypatch.setenv("MDW_ENV", "test")
+    monkeypatch.setenv("DBT_WAREHOUSE_HOST", target["host"])
+    monkeypatch.setenv("DBT_WAREHOUSE_PORT", str(target["port"]))
+    monkeypatch.setenv("DBT_WAREHOUSE_USER", target["user"])
+    monkeypatch.setenv("DBT_WAREHOUSE_PASSWORD", target["password"])
+    monkeypatch.setenv("DBT_WAREHOUSE_DBNAME", target["dbname"])
+    monkeypatch.setenv("DBT_PROFILES_DIR", str(ROOT / "dbt"))
+    monkeypatch.setenv("DBT_TARGET_PATH", str(folder / "target"))
+    monkeypatch.setenv("DBT_LOG_PATH", str(folder / "logs"))
+
+
 @pytest.fixture
-def platform(admin_dsn, templates, partner_api, tmp_path, monkeypatch) -> Platform:
+def platform(admin_dsn, templates, partner_api, dbt_workspace, tmp_path, monkeypatch) -> Platform:
     landing = tmp_path / "landing"
     shutil.copytree(templates, landing)
     source_dsn = _create_database(admin_dsn, f"{PREFIX}_shop", f"{PREFIX}_shop_template")
@@ -154,6 +173,7 @@ def platform(admin_dsn, templates, partner_api, tmp_path, monkeypatch) -> Platfo
         admin_dsn, f"{PREFIX}_warehouse", f"{PREFIX}_warehouse_template"
     )
     monkeypatch.setenv("SIM_SHOP_DSN", source_dsn)
+    _point_dbt_to(warehouse_dsn, dbt_workspace, monkeypatch)
     settings = Settings(
         warehouse_dsn=warehouse_dsn,
         shop_dsn=source_dsn,

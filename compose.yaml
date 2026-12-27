@@ -55,6 +55,21 @@ services:
     mem_limit: 768m
     cpus: 2
 
+  # Disposable server for the integration tests: in memory, without durability, apart from the demo.
+  test-postgres:
+    image: postgres:17-alpine
+    container_name: mdw-test-postgres
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    environment: { POSTGRES_PASSWORD: test }
+    tmpfs: ["/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:${MDW_TEST_POSTGRES_PORT:-55433}:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      retries: 30
+    profiles: ["test"]
+    mem_limit: 1g
+
   # The volume is created as root, while every other container runs as an unprivileged user.
   data-permissions:
     image: postgres:17-alpine
