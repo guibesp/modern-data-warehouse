@@ -43,7 +43,7 @@ means a tracked visit without a campaign and `unknown` means the visit was not t
 | Business day | calendar day in `America/Sao_Paulo`; timestamps are stored in UTC |
 | Net amount | quantity × price paid − discount, without shipping |
 | Recognized revenue | net amount of orders with a standing captured payment. The payment provider decides, not the order status, so refunds and unpaid orders do not count |
-| Margin | net amount − quantity × cost valid at purchase; empty when the cost was never known |
+| Margin | net amount − quantity × cost valid at purchase; empty when the cost was never known. Rates divide by `costed_revenue`, which leaves the same lines out |
 | Attribution | campaign of the session in which the order was placed |
 | New customer | first recognized order of the customer |
 | Segment | `dormant` after 60 days without orders, otherwise `loyal` (4+), `repeat` (2–3) or `one_time` |

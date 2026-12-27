@@ -16,6 +16,7 @@ models:
       - {name: discount_amount, data_type: "numeric(14,2)", description: Discounts on recognized orders}
       - {name: shipping_amount, data_type: "numeric(14,2)", description: Shipping charged on recognized orders}
       - {name: gross_margin, data_type: "numeric(14,2)", description: Net revenue minus product cost; lines without known cost are left out}
+      - {name: costed_revenue, data_type: "numeric(14,2)", description: "Part of net revenue whose cost is known; the denominator of margin rates"}
       - {name: refunded_amount, data_type: "numeric(14,2)", description: Refunds of the orders placed on this day}
 
   - name: mart_product_monthly

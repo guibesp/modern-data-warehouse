@@ -1,7 +1,8 @@
 with margins as (
     select
         order_id,
-        sum(margin_amount) as margin_amount
+        sum(margin_amount) as margin_amount,
+        sum(net_amount) filter (where cost_amount is not null) as costed_amount
     from {{ ref('fct_order_items') }}
     group by order_id
 )
@@ -24,6 +25,9 @@ select
     cast(
         coalesce(sum(margins.margin_amount) filter (where orders.is_revenue_recognized), 0) as numeric(14, 2)
     ) as gross_margin,
+    cast(
+        coalesce(sum(margins.costed_amount) filter (where orders.is_revenue_recognized), 0) as numeric(14, 2)
+    ) as costed_revenue,
     cast(sum(orders.refunded_amount) as numeric(14, 2)) as refunded_amount
 from {{ ref('fct_orders') }} as orders
 left join margins on orders.order_id = margins.order_id
