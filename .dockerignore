@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+data
+logs
+dbt/target
+dbt/logs
+**/__pycache__
+**/*.egg-info

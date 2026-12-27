@@ -1,0 +1,164 @@
+name: mdw
+
+x-platform: &platform
+  image: mdw-platform:local
+  build:
+    context: .
+    dockerfile: docker/platform.Dockerfile
+  environment: &platform-env
+    MDW_ENV: local
+    MDW_WAREHOUSE_DSN: postgresql://warehouse:${MDW_WAREHOUSE_PASSWORD:?copy .env.example to .env}@postgres:5432/warehouse
+    MDW_SHOP_DSN: postgresql://shop_reader:${MDW_SHOP_READER_PASSWORD}@postgres:5432/shop
+    MDW_PARTNER_API_URL: http://partner-api:8000
+    MDW_PARTNER_API_TOKEN: ${MDW_PARTNER_API_TOKEN}
+    MDW_LANDING_DIR: /data/landing
+    MDW_EXPORT_DIR: /data/export
+    DBT_WAREHOUSE_HOST: postgres
+    DBT_WAREHOUSE_PORT: "5432"
+    DBT_WAREHOUSE_PASSWORD: ${MDW_WAREHOUSE_PASSWORD}
+    DBT_TARGET_PATH: /tmp/dbt/target
+    DBT_LOG_PATH: /tmp/dbt/logs
+    DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${MDW_AIRFLOW_DB_PASSWORD}@postgres:5432/airflow
+    AIRFLOW__API_AUTH__JWT_SECRET: ${MDW_AIRFLOW_JWT_SECRET}
+    AIRFLOW__API__SECRET_KEY: ${MDW_AIRFLOW_API_SECRET}
+    AIRFLOW__API__WORKERS: "1"
+  volumes:
+    - mdw-data:/data
+    - mdw-airflow-logs:/opt/airflow/logs
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: mdw-postgres
+    environment:
+      POSTGRES_PASSWORD: ${MDW_POSTGRES_PASSWORD:?copy .env.example to .env}
+      SHOP_READER_PASSWORD: ${MDW_SHOP_READER_PASSWORD}
+      WAREHOUSE_PASSWORD: ${MDW_WAREHOUSE_PASSWORD}
+      AIRFLOW_DB_PASSWORD: ${MDW_AIRFLOW_DB_PASSWORD}
+    volumes:
+      - mdw-postgres:/var/lib/postgresql/data
+      - ./docker/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    ports: ["127.0.0.1:${MDW_POSTGRES_PORT:-55432}:5432"]
+    healthcheck:
+      # TCP on purpose: the bootstrap server listens only on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 768m
+    cpus: 2
+
+  # The volume is created as root, while every other container runs as an unprivileged user.
+  data-permissions:
+    image: postgres:17-alpine
+    command: ["chown", "50000:0", "/data", "/logs"]
+    user: root
+    volumes:
+      - mdw-data:/data
+      - mdw-airflow-logs:/logs
+
+  partner-api:
+    image: mdw-sources:local
+    build:
+      context: .
+      dockerfile: docker/sources.Dockerfile
+    container_name: mdw-partner-api
+    environment: &sources-env
+      SIM_SHOP_DSN: postgresql://postgres:${MDW_POSTGRES_PASSWORD}@postgres:5432/shop
+      PARTNER_API_TOKEN: ${MDW_PARTNER_API_TOKEN}
+      MDW_LANDING_DIR: /data/landing
+    ports: ["127.0.0.1:${MDW_PARTNER_API_PORT:-58000}:8000"]
+    volumes: ["mdw-data:/data"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      data-permissions: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+
+  # One-off commands: docker compose run --rm simulator --to 2026-09-30
+  simulator:
+    image: mdw-sources:local
+    entrypoint: ["shop-sim"]
+    command: ["--help"]
+    environment: *sources-env
+    volumes: ["mdw-data:/data"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      data-permissions: { condition: service_completed_successfully }
+    profiles: ["cli"]
+    mem_limit: 512m
+
+  # One-off commands: docker compose run --rm platform mdw status
+  platform:
+    <<: *platform
+    entrypoint: ["/usr/bin/dumb-init", "--"]
+    command: ["mdw", "--help"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      partner-api: { condition: service_healthy }
+    profiles: ["cli"]
+    mem_limit: 1g
+
+  airflow-init:
+    <<: *platform
+    command: ["db", "migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      data-permissions: { condition: service_completed_successfully }
+    profiles: ["airflow"]
+    mem_limit: 1g
+
+  airflow-api:
+    <<: *platform
+    container_name: mdw-airflow-api
+    command: ["api-server"]
+    ports: ["127.0.0.1:${MDW_AIRFLOW_PORT:-58080}:8080"]
+    depends_on: &after-init
+      airflow-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    profiles: ["airflow"]
+    mem_limit: 1g
+
+  airflow-scheduler:
+    <<: *platform
+    container_name: mdw-airflow-scheduler
+    command: ["scheduler"]
+    depends_on:
+      <<: *after-init
+      airflow-api: { condition: service_healthy }
+      partner-api: { condition: service_healthy }
+    profiles: ["airflow"]
+    mem_limit: 2g
+    cpus: 3
+
+  airflow-dag-processor:
+    <<: *platform
+    container_name: mdw-airflow-dag-processor
+    command: ["dag-processor"]
+    depends_on: *after-init
+    profiles: ["airflow"]
+    mem_limit: 768m
+
+volumes:
+  mdw-postgres:
+    name: mdw-postgres
+  mdw-data:
+    name: mdw-data
+  mdw-airflow-logs:
+    name: mdw-airflow-logs
